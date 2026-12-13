@@ -84,7 +84,7 @@ class Payzen extends AbstractPaymentModule implements BalanceChargingPaymentModu
      * @throws PropelException
      * @throws Exception
      */
-    public function postActivation(ConnectionInterface $con = null): void
+    public function postActivation(?ConnectionInterface $con = null): void
     {
         // Once activated, create the module schema in the Thelia database.
         $database = new Database($con);
@@ -135,7 +135,7 @@ class Payzen extends AbstractPaymentModule implements BalanceChargingPaymentModu
         }
     }
 
-    public function update($currentVersion, $newVersion, ConnectionInterface $con = null): void
+    public function update($currentVersion, $newVersion, ?ConnectionInterface $con = null): void
     {
         if (0 === version_compare($newVersion, '1.3.1')) {
             PayzenConfigQuery::set('send_confirmation_message_only_if_paid', false);
@@ -178,7 +178,7 @@ class Payzen extends AbstractPaymentModule implements BalanceChargingPaymentModu
      * @param bool $deleteModuleData
      * @throws PropelException
      */
-    public function destroy(ConnectionInterface $con = null, $deleteModuleData = false): void
+    public function destroy(?ConnectionInterface $con = null, $deleteModuleData = false): void
     {
         // Delete config table and messages if required
         if ($deleteModuleData) {
