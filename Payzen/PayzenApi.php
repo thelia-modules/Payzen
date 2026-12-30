@@ -277,9 +277,9 @@ class PayzenApi
         $this->_addRequestField(
             'vads_order_id',
             'Order id',
-            "#^[A-za-z0-9]{0,12}$#",
+            "#^[A-Za-z0-9-]{0,32}$#",
             false,
-            12
+            32
         );
         $this->_addRequestField('vads_order_info', 'Order info', $ans255);
         $this->_addRequestField('vads_order_info2', 'Order info 2', $ans255);

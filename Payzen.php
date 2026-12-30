@@ -32,6 +32,7 @@ use Payzen\Model\PayzenConfigQuery;
 use Payzen\Payzen\PayzenCurrency;
 use Payzen\Payzen\PayzenField;
 use Payzen\Payzen\PayzenMultiApi;
+use Payzen\Service\GatewayOrderId;
 use Propel\Runtime\Connection\ConnectionInterface;
 use Propel\Runtime\Exception\PropelException;
 use Propel\Runtime\Propel;
@@ -472,7 +473,7 @@ class Payzen extends AbstractPaymentModule implements BalanceChargingPaymentModu
             // Order related configuration variables
 
             'vads_language'    => $customer_lang,
-            'vads_order_id'    => $order->getId(), // Do not change this, as the callback uses it to find the order
+            'vads_order_id'    => GatewayOrderId::of($order), // The callback finds the order by it: GatewayOrderId::findOrder()
             'vads_currency'    => $currency->num,
             'vads_amount'      => $currency->convertAmountToInteger($amount),
             'vads_trans_id'    => $transaction_id,

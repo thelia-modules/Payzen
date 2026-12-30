@@ -28,6 +28,7 @@ use Payzen\Model\PayzenConfigQuery;
 use Payzen\Payzen\PayzenResponse;
 use Payzen\Payzen;
 use Payzen\Service\CancelledOrderPaymentAlert;
+use Payzen\Service\GatewayOrderId;
 use Propel\Runtime\Exception\PropelException;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -71,11 +72,14 @@ class PaymentController extends BasePaymentModuleController
             PayzenConfigQuery::read('production_certificate')
         );
 
-        $order_id = (int) $request->request->get('vads_order_id');
+        $gatewayOrderId = (string) $request->request->get('vads_order_id');
+        // Not authenticated yet: nothing but what an order id is made of goes to the log.
+        $loggedOrderId = preg_replace('/[^A-Za-z0-9-]/', '?', substr($gatewayOrderId, 0, 32));
 
-        $this->getLog()->addInfo(Translator::getInstance()->trans("Payzen platform request received for order ID %id.", array('%id' => $order_id), Payzen::MODULE_DOMAIN));
+        $this->getLog()->addInfo(Translator::getInstance()->trans("Payzen platform request received for order %order.", array('%order' => $loggedOrderId), Payzen::MODULE_DOMAIN));
 
-        if (null !== $order = $this->getOrder($order_id)) {
+        if (null !== $order = GatewayOrderId::findOrder($gatewayOrderId)) {
+            $order_id = (int) $order->getId();
             $this->orderModuleCode = ModuleQuery::create()->findPk($order->getPaymentModuleId())?->getCode();
 
             // Check the authenticity of the request
@@ -132,10 +136,12 @@ class PaymentController extends BasePaymentModuleController
                 $gateway_response_code = 'auth_fail';
             }
         } else {
+            $this->getLog()->addError(Translator::getInstance()->trans("Unknown order %order.", array('%order' => $loggedOrderId), Payzen::MODULE_DOMAIN));
+
             $gateway_response_code = 'order_not_found';
         }
 
-        $this->getLog()->info(Translator::getInstance()->trans("Payzen platform request for order ID %id processing terminated.", array('%id' => $order_id), Payzen::MODULE_DOMAIN));
+        $this->getLog()->info(Translator::getInstance()->trans("Payzen platform request for order %order processing terminated.", array('%order' => $loggedOrderId), Payzen::MODULE_DOMAIN));
 
         return new Response($payzenResponse->getOutputForGateway($gateway_response_code));
     }
