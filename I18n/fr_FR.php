@@ -83,6 +83,7 @@ return array(
     'Time in seconds before the client is redirected after a failed payment' => 'Délai en secondes avant la redirection vers la boutique lorsque le paiement a échoué',
     'Time in seconds before the client is redirected after a successful payment' => 'Délai en secondes avant la redirection vers la boutique lorsque le paiement a réussi',
     'URL the client will be redirected to' => 'URL où sera redirigé le client pour procéder au paiement',
+    'The payment %transaction received for order %order is not the one of this order: the order is left as it is.' => 'Le paiement %transaction reçu pour la commande %order n\'est pas celui de cette commande : elle reste inchangée.',
     'Unknown order %order.' => 'La commande %order est inconnue.',
     'Unsupported order currency: \'%code\'' => 'La devise de la commande n\'est pas supportée: \'%code\' ',
     'PayZen accepted a payment for the cancelled order %ref' => 'PayZen a accepté un paiement pour la commande annulée %ref',

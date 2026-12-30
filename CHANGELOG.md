@@ -1,6 +1,9 @@
 # 3.3.0
 
 - PayZen is given the reference of the order (`vads_order_id`) instead of its id: its e-mails and its back office show the number the merchant and the buyer read in the shop. The notification finds the order by that reference, and still by the id for a payment started before the update. A reference PayZen cannot carry (digits only, more than 32 characters, or anything but letters, digits and hyphens) is not sent, the id is.
+- A payment created in the PayZen back office with the number of an order (the price of an exchange, for one) no longer has any effect on that order, unless it is for exactly what the order is to be charged.
+- An order in preparation or sent is not set back to paid by a notification received again, and an abandoned attempt no longer makes a paid order unpaid.
+- Going back to an earlier version leaves the payments started with a reference unconfirmed: check them in the PayZen back office.
 
 # 3.2.0
 

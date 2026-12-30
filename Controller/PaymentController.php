@@ -25,6 +25,7 @@ namespace Payzen\Controller;
 
 use Exception;
 use Payzen\Model\PayzenConfigQuery;
+use Payzen\Payzen\PayzenApi;
 use Payzen\Payzen\PayzenResponse;
 use Payzen\Payzen;
 use Payzen\Service\CancelledOrderPaymentAlert;
@@ -34,9 +35,12 @@ use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
+use Thelia\Core\Event\Order\OrderPayTotalEvent;
+use Thelia\Core\Event\TheliaEvents;
 use Thelia\Core\Translation\Translator;
 use Thelia\Domain\Order\Exception\OrderStatusTransitionRefusedException;
 use Thelia\Model\ModuleQuery;
+use Thelia\Model\Order;
 use Thelia\Module\BasePaymentModuleController;
 
 #[Route('/payzen', name: 'payzen_payment_')]
@@ -84,11 +88,15 @@ class PaymentController extends BasePaymentModuleController
 
             // Check the authenticity of the request
             if ($payzenResponse->isAuthentified()) {
-                // Check payment status
-                if ($payzenResponse->isAcceptedPayment()) {
+                if (!$this->isPaymentOf($order, $gatewayOrderId, $payzenResponse, $eventDispatcher)) {
+                    $this->getLog()->addError(Translator::getInstance()->trans("The payment %transaction received for order %order is not the one of this order: the order is left as it is.", array('%transaction' => (string) $payzenResponse->get('trans_id'), '%order' => $loggedOrderId), Payzen::MODULE_DOMAIN));
+
+                    $gateway_response_code = 'payment_not_of_order';
+                } elseif ($payzenResponse->isAcceptedPayment()) {
                     // Payment was accepted.
 
-                    if ($order->isPaid()) {
+                    if ($order->isPaid(false)) {
+                        // Paid, or further on: an order in preparation or sent never goes back to paid.
                         $this->getLog()->addInfo(Translator::getInstance()->trans("Order ID %id is already paid.", array('%id' => $order_id), Payzen::MODULE_DOMAIN));
 
                         $gateway_response_code = 'payment_ok_already_done';
@@ -118,8 +126,10 @@ class PaymentController extends BasePaymentModuleController
                         }
                     }
                 } else if ($payzenResponse->isCancelledPayment()) {
-                    // Payment was canceled.
-                    $this->cancelPayment($eventDispatcher, $order_id);
+                    // Payment was canceled. An order paid by another attempt stays paid.
+                    if (!$order->isPaid(false)) {
+                        $this->cancelPayment($eventDispatcher, $order_id);
+                    }
                 } else {
                     // Payment was not accepted.
                     $this->getLog()->addError(Translator::getInstance()->trans("Order ID %id payment failed.", array('%id' => $order_id), Payzen::MODULE_DOMAIN));
@@ -144,5 +154,37 @@ class PaymentController extends BasePaymentModuleController
         $this->getLog()->info(Translator::getInstance()->trans("Payzen platform request for order %order processing terminated.", array('%order' => $loggedOrderId), Payzen::MODULE_DOMAIN));
 
         return new Response($payzenResponse->getOutputForGateway($gateway_response_code));
+    }
+
+    /**
+     * Whether the payment is the one the shop asked for, and not one the merchant created in the PayZen back office with
+     * the number of the order, the price of an exchange for one: that one must not pay the order.
+     *
+     * It carries the transaction the shop opened last for the order or, for an earlier attempt or a payment link sent
+     * for the whole order, exactly what the order is to be charged. An id without a transaction on the order is accepted
+     * as it always was.
+     */
+    private function isPaymentOf(Order $order, string $gatewayOrderId, PayzenResponse $payzenResponse, EventDispatcherInterface $eventDispatcher): bool
+    {
+        $transactionRef = (string) $order->getTransactionRef();
+
+        if ('' === $transactionRef && ctype_digit($gatewayOrderId)) {
+            return true;
+        }
+
+        if ('' !== $transactionRef && $transactionRef === (string) $payzenResponse->get('trans_id')) {
+            return true;
+        }
+
+        $currency = (new PayzenApi())->findCurrencyByAlphaCode((string) $order->getCurrency()?->getCode());
+
+        if (null === $currency || (string) $currency->num !== (string) $payzenResponse->get('currency')) {
+            return false;
+        }
+
+        $toCharge = (new OrderPayTotalEvent($order))->setTax(0)->setIncludePostage(true)->setIncludeDiscount(true);
+        $eventDispatcher->dispatch($toCharge, TheliaEvents::ORDER_PAY_GET_TOTAL);
+
+        return $currency->convertAmountToInteger((float) $toCharge->getTotal()) === (int) $payzenResponse->get('amount');
     }
 }
